@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:deborah/models/app.dart';
 import 'package:deborah/providers.dart';
 import 'package:deborah/providers/debget_status_provider.dart';
 import 'package:deborah/providers/show_token_warning_provider.dart';
+import 'package:deborah/utils/deb_get_process.dart';
 import 'package:deborah/widgets/app_card.dart';
 import 'package:deborah/widgets/debget_not_found_error.dart';
 import 'package:deborah/widgets/search_bar.dart';
@@ -18,8 +17,7 @@ class ApplicationsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final apps = ref.watch(filteredAppsProvider);
 
-    final env = Platform.environment;
-    final token = env['DEBGET_TOKEN'];
+    final token = DebGetProcess.token;
 
     return Expanded(
       child: Column(

@@ -1,0 +1,14 @@
+#!/bin/sh
+# No setuid bit or custom polkit grant. pkexec authenticates an administrator.
+set -eu
+case "${1-}" in
+  update) [ "$#" = 1 ] || { [ "$#" = 2 ] && [ "$2" = --quiet ]; } || exit 64 ;;
+  install|reinstall|remove|show)
+    [ "$#" = 2 ] || exit 64
+    case "$2" in ''|-*|*[!a-z0-9.+-]*) exit 64 ;; esac ;;
+  *) exit 64 ;;
+esac
+IFS= read -r DEBGET_TOKEN || exit 65
+case "$DEBGET_TOKEN" in ''|*[!A-Za-z0-9_]*) exit 65 ;; esac
+export DEBGET_TOKEN
+exec /usr/bin/deb-get "$@" </dev/null
