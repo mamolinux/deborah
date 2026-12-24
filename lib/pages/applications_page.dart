@@ -8,7 +8,7 @@ import 'package:deborah/widgets/app_card.dart';
 import 'package:deborah/widgets/debget_not_found_error.dart';
 import 'package:deborah/widgets/search_bar.dart';
 import 'package:deborah/widgets/token_warning.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide SearchBar;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ApplicationsPage extends ConsumerWidget {
@@ -25,7 +25,7 @@ class ApplicationsPage extends ConsumerWidget {
       child: Column(
         children: [
           const _SearchBar(),
-          if (!ref.read(debgetStatusProvider)) const DebgetNotFoundError(),
+          if (!ref.watch(debgetStatusProvider)) const DebgetNotFoundError(),
           if ((token ?? '') == '' && ref.watch(showTokenWarningProvider))
             const TokenWarning(),
           _AppsList(apps: apps),
@@ -58,6 +58,8 @@ class _StatusLine extends ConsumerWidget {
           Expanded(
             child: Text(
               ref.watch(statusLineProvider),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           if (absorbing)
@@ -109,8 +111,9 @@ class _BottomBar extends ConsumerWidget {
                         value: ref.watch(onlyShowInstalledAppsProvider),
                         onChanged: (value) {
                           ref
-                              .read(onlyShowInstalledAppsProvider.notifier)
-                              .state = value;
+                                  .read(onlyShowInstalledAppsProvider.notifier)
+                                  .state =
+                              value;
                         },
                       ),
                     ],
@@ -125,8 +128,9 @@ class _BottomBar extends ConsumerWidget {
                         value: ref.watch(onlyShowUpgradableAppsProvider),
                         onChanged: (value) {
                           ref
-                              .read(onlyShowUpgradableAppsProvider.notifier)
-                              .state = value;
+                                  .read(onlyShowUpgradableAppsProvider.notifier)
+                                  .state =
+                              value;
                         },
                       ),
                     ],
@@ -137,8 +141,9 @@ class _BottomBar extends ConsumerWidget {
             if (absorbing)
               Positioned.fill(
                 child: ColoredBox(
-                  color:
-                      Theme.of(context).colorScheme.background.withOpacity(0.6),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.surface.withValues(alpha: 0.6),
                 ),
               ),
           ],
@@ -179,8 +184,9 @@ class _AppsList extends ConsumerWidget {
           if (absorbing)
             Positioned.fill(
               child: ColoredBox(
-                color:
-                    Theme.of(context).colorScheme.background.withOpacity(0.6),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surface.withValues(alpha: 0.6),
               ),
             ),
         ],
@@ -211,9 +217,8 @@ class _SearchBar extends ConsumerWidget {
                   width: 8,
                 ),
                 OutlinedButton(
-                  onPressed: () {
-                    ref.read(appsProvider.notifier).checkUpdates();
-                  },
+                  onPressed: () =>
+                      ref.read(appsProvider.notifier).checkUpdates(),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Text(
@@ -228,9 +233,7 @@ class _SearchBar extends ConsumerWidget {
                   width: 8,
                 ),
                 OutlinedButton(
-                  onPressed: () {
-                    ref.read(appsProvider.notifier).refresh();
-                  },
+                  onPressed: () => ref.read(appsProvider.notifier).refresh(),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Text(
@@ -248,7 +251,9 @@ class _SearchBar extends ConsumerWidget {
         if (absorbing)
           Positioned.fill(
             child: ColoredBox(
-              color: Theme.of(context).colorScheme.background.withOpacity(0.6),
+              color: Theme.of(
+                context,
+              ).colorScheme.surface.withValues(alpha: 0.6),
             ),
           ),
       ],

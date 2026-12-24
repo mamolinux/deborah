@@ -13,8 +13,7 @@ final filteredAppsProvider = Provider<List<App>>((ref) {
 
   var displayedApps = apps;
   if (onlyShowInstalledApps) {
-    displayedApps =
-        displayedApps.where((app) => app.installedVersion != '').toList();
+    displayedApps = displayedApps.where((app) => app.installed).toList();
   }
 
   if (onlyShowUpgradableApps) {

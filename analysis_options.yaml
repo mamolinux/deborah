@@ -6,6 +6,8 @@ linter:
     public_member_api_docs: false
 
 analyzer:
+  exclude:
+    - tools/flutter/**
   plugins:
     - dart_code_metrics
 

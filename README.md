@@ -41,13 +41,26 @@ $ sudo deb-get install deborah
 
 ## Usage
 
-Run `deborah` from your applications menu. It will run `deb-get` to get the list of all packages available, and present them in a nice, searchable list.
+Deborah targets [deb-get 0.5.0](https://github.com/wimpysworld/deb-get/releases/tag/0.5.0). It reads the default catalog with `csvlist` and checks platform support with `list --raw`. Installed entries remain visible for removal.
 
-You can expand a package to see its description, and install or uninstall it with the click of a button.
+Expand a row to see the package name, architectures and actions. **Load details** runs `deb-get show`, which requires elevation in 0.5.0. Deborah uses `pkexec` for details and package operations. You need a desktop PolicyKit authentication agent.
 
-In the left side menu, you will find a button to check for updates. It will run `deb-get` again, and display a list of packages that can be updated.
+**Check for updates** runs `deb-get update --quiet`. The upgradable filter shows packages with pending updates reported by deb-get. APT and PPA updates are outside this list. **Update** uses `deb-get install <package>` for a single package. **Remove** keeps configuration and repositories.
 
-You can also use a specific version of `deb-get` instead of the one in your current path.
+Choose a trusted executable in **Options**, then use **Refresh** on the Apps page. The default is `deb-get` on PATH. PolicyKit may strip GitHub tokens from elevated commands.
+
+## Development
+
+Use Flutter 3.44 or newer with Dart 3.12 or newer. With the Flutter submodule initialized, run
+
+```sh
+tools/flutter/bin/flutter pub get
+tools/flutter/bin/dart analyze lib test
+tools/flutter/bin/flutter test
+tools/flutter/bin/flutter build linux --debug
+```
+
+On a host with a configured catalog, run `tools/flutter/bin/flutter test test/deb_get_smoke.dart` for a read-only integration check.
 
 ------------------------------------
 

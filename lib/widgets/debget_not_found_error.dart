@@ -34,7 +34,8 @@ class DebgetNotFoundError extends ConsumerWidget {
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
                       const TextSpan(
-                        text: ' : deb-get was not found in PATH. '
+                        text:
+                            ' : deb-get was not found in PATH. '
                             'Please install deb-get according to the '
                             'instructions at ',
                       ),
@@ -44,8 +45,8 @@ class DebgetNotFoundError extends ConsumerWidget {
                           decoration: TextDecoration.underline,
                         ),
                         recognizer: TapGestureRecognizer()
-                          ..onTap = () {
-                            launchUrl(
+                          ..onTap = () async {
+                            await launchUrl(
                               Uri.parse(
                                 'https://github.com/wimpysworld/deb-get',
                               ),

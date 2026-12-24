@@ -1,6 +1,5 @@
 import 'package:deborah/models/app.dart';
 import 'package:deborah/providers.dart';
-import 'package:deborah/utils/deb_get.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,15 +16,7 @@ class AppCard extends ConsumerStatefulWidget {
 
 class _AppCardState extends ConsumerState<AppCard> {
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final completer =
-        ref.read(appsProvider.notifier).getCompleter(widget._app.packageName);
-
     var installedVersion = '';
     if (widget._app.installedVersion != '') {
       installedVersion = widget._app.installedVersion;
@@ -41,37 +32,6 @@ class _AppCardState extends ConsumerState<AppCard> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
-              if (!completer.isCompleted) {
-                final lines = <String>[];
-                DebGet.run(
-                  ['show', widget._app.packageName],
-                  (line) {
-                    lines.addAll(
-                      line.split('\n').where((e) => !e.trim().startsWith('[')),
-                    );
-                  },
-                  (exitCode) {
-                    widget._app
-                      ..info = lines
-                          .where((line) => line.isNotEmpty)
-                          .skip(1)
-                          .where(
-                            (line) => !line.startsWith('Summary'),
-                          )
-                          .join('\n')
-                      ..installed =
-                          !(widget._app.info?.contains('Installed:\tNo') ??
-                              false);
-
-                    if (widget._app.installed) {
-                      final r = RegExp(r'Installed:\s*(.*)\n');
-                      final m = r.firstMatch(widget._app.info ?? '');
-                      widget._app.installedVersion = m?.group(1) ?? '';
-                    }
-                    completer.complete(widget._app);
-                  },
-                );
-              }
               setState(() {
                 widget._app.expanded = !widget._app.expanded;
               });
@@ -133,14 +93,13 @@ class _AppCardState extends ConsumerState<AppCard> {
                             Text(
                               installedVersion,
                               style: widget._app.updateAvailable
-                                  ? Theme.of(context)
-                                      .textTheme
-                                      .bodySmall!
-                                      .copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      )
+                                  ? Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall!.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    )
                                   : null,
                             ),
                         ],
@@ -176,22 +135,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: widget._app.info == null
-                        ? FutureBuilder<App>(
-                            future: completer.future,
-                            builder: (context, snapshot) {
-                              return snapshot.hasData
-                                  ? _AppMeta(snapshot.data!)
-                                  : Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: const [
-                                        Text('Loading...'),
-                                      ],
-                                    );
-                            },
-                          )
-                        : _AppMeta(widget._app),
+                    child: _AppMeta(widget._app),
                   ),
                 ),
               ],
@@ -212,60 +156,79 @@ class _AppMeta extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DataTable(
-          headingRowHeight: 0,
-          horizontalMargin: 0,
-          dataTextStyle: Theme.of(context).textTheme.bodySmall,
-          columns: const [
-            DataColumn(label: Text('Package')),
-            DataColumn(label: Text('Summary')),
-          ],
-          rows: (_app.info ?? '')
-              .split('\n')
-              .where((line) => line.isNotEmpty)
-              .map<DataRow>((line) {
-            final chunks = line.split('\t');
-            final package = Text(chunks[0]);
-            final value = chunks.length == 2 ? chunks[1] : '';
-            final summary = value.startsWith('http')
-                ? Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: value,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () {
-                              launchUrl(Uri.parse(Uri.encodeFull(value)));
-                            },
-                        ),
-                      ],
-                    ),
-                  )
-                : (chunks[0] == 'Repository:')
-                    ? SelectableText(value)
-                    : Text(value);
-
-            return DataRow(
-              cells: [
-                DataCell(package),
-                DataCell(summary),
+        if (_app.info == null)
+          Text('${_app.packageName}  •  ${_app.architecture}')
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingRowHeight: 0,
+              horizontalMargin: 0,
+              dataTextStyle: Theme.of(context).textTheme.bodySmall,
+              columns: const [
+                DataColumn(label: Text('Package')),
+                DataColumn(label: Text('Summary')),
               ],
-            );
-          }).toList(),
-        ),
+              rows: (_app.info ?? '')
+                  .split('\n')
+                  .where((line) => line.isNotEmpty)
+                  .map<DataRow>((line) {
+                    final chunks = line.split('\t');
+                    final package = Text(chunks[0]);
+                    final value = chunks.length == 2 ? chunks[1] : '';
+                    final summary = value.startsWith('http')
+                        ? Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: value,
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  ),
+                                  recognizer: TapGestureRecognizer()
+                                    ..onTap = () async {
+                                      await launchUrl(
+                                        Uri.parse(Uri.encodeFull(value)),
+                                      );
+                                    },
+                                ),
+                              ],
+                            ),
+                          )
+                        : (chunks[0] == 'Repository:')
+                        ? SelectableText(value)
+                        : Text(value);
+
+                    return DataRow(
+                      cells: [
+                        DataCell(package),
+                        DataCell(summary),
+                      ],
+                    );
+                  })
+                  .toList(),
+            ),
+          ),
         const SizedBox(height: 8),
-        Row(
+        Wrap(
           children: [
+            if (_app.info == null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8, bottom: 8),
+                child: OutlinedButton(
+                  onPressed: () =>
+                      ref.read(appsProvider.notifier).details(_app),
+                  child: const Text('Load details (requires authentication)'),
+                ),
+              ),
             if (!_app.installed)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: ElevatedButton(
-                  onPressed: () {
-                    ref.read(appsProvider.notifier).install(_app);
-                  },
+                  onPressed: () =>
+                      ref.read(appsProvider.notifier).install(_app),
                   child: const Text(
                     'Install',
                   ),
@@ -277,9 +240,8 @@ class _AppMeta extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ElevatedButton(
-                    onPressed: () {
-                      ref.read(appsProvider.notifier).update(_app);
-                    },
+                    onPressed: () =>
+                        ref.read(appsProvider.notifier).update(_app),
                     child: const Text(
                       'Update',
                     ),
@@ -290,9 +252,7 @@ class _AppMeta extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: ElevatedButton(
-                  onPressed: () {
-                    ref.read(appsProvider.notifier).remove(_app);
-                  },
+                  onPressed: () => ref.read(appsProvider.notifier).remove(_app),
                   child: const Text(
                     'Remove',
                   ),

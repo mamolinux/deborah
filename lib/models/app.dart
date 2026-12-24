@@ -8,7 +8,6 @@ class App {
     required this.architecture,
     this.info,
     this.expanded = false,
-    this.installed = false,
     this.updateAvailable = false,
   });
 
@@ -20,21 +19,20 @@ class App {
   String architecture;
   String? info;
   bool expanded;
-  bool installed;
+  bool get installed => installedVersion.isNotEmpty;
   bool updateAvailable;
 
   App clone() => App(
-        packageName: packageName,
-        prettyName: prettyName,
-        description: description,
-        icon: icon,
-        installedVersion: installedVersion,
-        architecture: architecture,
-        info: info,
-        expanded: expanded,
-        installed: installed,
-        updateAvailable: updateAvailable,
-      );
+    packageName: packageName,
+    prettyName: prettyName,
+    description: description,
+    icon: icon,
+    installedVersion: installedVersion,
+    architecture: architecture,
+    info: info,
+    expanded: expanded,
+    updateAvailable: updateAvailable,
+  );
 
   App copyWith({
     String? packageName,
@@ -45,21 +43,18 @@ class App {
     String? architecture,
     String? info,
     bool? expanded,
-    bool? installed,
     bool? updateAvailable,
-  }) =>
-      App(
-        packageName: packageName ?? this.packageName,
-        prettyName: prettyName ?? this.prettyName,
-        description: description ?? this.description,
-        icon: icon ?? this.icon,
-        installedVersion: installedVersion ?? this.installedVersion,
-        architecture: architecture ?? this.architecture,
-        info: info ?? this.info,
-        expanded: expanded ?? this.expanded,
-        installed: installed ?? this.installed,
-        updateAvailable: updateAvailable ?? this.updateAvailable,
-      );
+  }) => App(
+    packageName: packageName ?? this.packageName,
+    prettyName: prettyName ?? this.prettyName,
+    description: description ?? this.description,
+    icon: icon ?? this.icon,
+    installedVersion: installedVersion ?? this.installedVersion,
+    architecture: architecture ?? this.architecture,
+    info: info ?? this.info,
+    expanded: expanded ?? this.expanded,
+    updateAvailable: updateAvailable ?? this.updateAvailable,
+  );
 
   @override
   String toString() {

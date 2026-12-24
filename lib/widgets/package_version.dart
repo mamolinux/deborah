@@ -14,7 +14,7 @@ class PackageVersion extends ConsumerWidget {
         'v${packageInfo.version}',
         style: Theme.of(context).textTheme.labelSmall,
       ),
-      error: (_, __) => const Text('Error'),
+      error: (_, _) => const Text('Error'),
       loading: () => Text(
         'x.x.x',
         style: Theme.of(context).textTheme.labelSmall,
