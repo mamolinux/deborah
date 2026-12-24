@@ -1,233 +1,111 @@
-import 'dart:async';
-import 'dart:math';
+import 'dart:io';
 
-import 'package:csv/csv.dart';
 import 'package:deborah/models/app.dart';
 import 'package:deborah/providers/debget_status_provider.dart';
+import 'package:deborah/providers/debget_version_provider.dart';
 import 'package:deborah/providers/menu_enabled_provider.dart';
 import 'package:deborah/providers/status_line_provider.dart';
 import 'package:deborah/utils/deb_get.dart';
+import 'package:deborah/utils/deb_get_output.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AppsNotifier extends StateNotifier<List<App>> {
-  AppsNotifier(this.ref) : super(<App>[]);
+  AppsNotifier(this.ref) : super([]);
 
-  StateNotifierProviderRef<AppsNotifier, List<App>> ref;
-  Map<String, Completer<App>> completers = <String, Completer<App>>{};
+  final Ref ref;
+  DebGet get _cli => ref.read(debGetProvider);
 
-  // ignore: long-method
-  void refresh() {
-    final apps = <String, App>{};
-
-    Future<void> parseCsvlistOutput(String lines) async {
-      const converter = CsvToListConverter();
-
-      for (final line in lines.split('\n')) {
-        final rows = converter.convert<String>(
-          line,
-          shouldParseNumbers: false,
-        );
-        if (rows.isEmpty) continue;
-        final columns = rows[0];
-        if (columns.length != 6) continue;
-        final packageName = columns[0].trim();
-        final prettyName = columns[1].trim();
-        final installedVersion = columns[2].trim();
-        final architecture = columns[3].trim();
-        final method = columns[4].trim();
-        final description = columns[5].trim();
-        final icon = ((String method) {
-          switch (method) {
-            case 'apt':
-              return 'debian.png';
-            case 'github':
-              return 'github.png';
-            case 'ppa':
-              return 'launchpad.png';
-            default:
-              return 'direct.png';
-          }
-        })(method);
-
-        final app = App(
-          packageName: packageName,
-          prettyName: prettyName,
-          description: description,
-          icon: icon,
-          installedVersion: installedVersion,
-          architecture: architecture,
-        );
-
-        apps.putIfAbsent(
-          packageName,
-          () => app,
-        );
-
-        _updateStatusLine('Loading', app.prettyName);
+  Future<void> _perform(String label, Future<String> Function() task) async {
+    if (!ref.read(menuEnabledProvider)) return;
+    final menu = ref.read(menuEnabledProvider.notifier);
+    final status = ref.read(statusLineProvider.notifier);
+    menu.state = false;
+    status.state = label;
+    try {
+      status.state = await task();
+    } on ProcessException catch (e) {
+      if (e.executable != 'pkexec') {
+        ref.read(debgetStatusProvider.notifier).state = false;
       }
+      status.state = 'Cannot start ${e.executable} — ${e.message}';
+    } on DebGetFailure catch (e) {
+      status.state = e.message;
+    } on FormatException catch (e) {
+      status.state = e.message;
+    } finally {
+      menu.state = true;
     }
-
-    ref.read(menuEnabledProvider.notifier).state = false;
-    DebGet.run(
-      ['csvlist'],
-      parseCsvlistOutput,
-      (exitCode) {
-        if (exitCode == -9999) {
-          ref.read(debgetStatusProvider.notifier).state = false;
-        }
-        ref.read(menuEnabledProvider.notifier).state = true;
-        ref.read(statusLineProvider.notifier).state = 'Ready';
-        state = apps.values.toList();
-        state.sort(
-          (a, b) => a.prettyName.toLowerCase().compareTo(
-                b.prettyName.toLowerCase(),
-              ),
-        );
-      },
-    );
   }
 
-  // ignore: long-method
-  void install(App app) {
-    ref.read(menuEnabledProvider.notifier).state = false;
-    ref.read(statusLineProvider.notifier).state =
-        'Installing ${app.prettyName}';
-    DebGet.run(
-      ['install', app.packageName],
-      elevate: true,
-      (line) {
-        _updateStatusLine('Installing', line);
-      },
-      (exitCode) {
-        ref.read(menuEnabledProvider.notifier).state = true;
-        ref.read(statusLineProvider.notifier).state =
-            'Installed ${app.prettyName}';
-        refreshApp(app);
-      },
-    );
+  Future<List<String>> _admin(List<String> args) => _cli.run(
+    args,
+    elevate: true,
+    onProgress: (line) {
+      ref.read(statusLineProvider.notifier).state = line;
+    },
+  );
+
+  Future<void> _load({Set<String>? pending}) async {
+    final rows = await _cli.run(['csvlist']);
+    ref.read(debgetStatusProvider.notifier).state = true;
+    final supported = await _cli.run(['list', '--raw']);
+    final previous = {for (final app in state) app.packageName: app};
+    final apps = parseCatalog(rows, supported.toSet());
+    for (final app in apps) {
+      final old = previous[app.packageName];
+      app.expanded = old?.expanded ?? false;
+      app.updateAvailable =
+          app.installed &&
+          (pending?.contains(app.packageName) ??
+              (old?.updateAvailable == true &&
+                  old?.installedVersion == app.installedVersion));
+    }
+    state = apps;
   }
 
-  void remove(App app) {
-    ref.read(menuEnabledProvider.notifier).state = false;
-    ref.read(statusLineProvider.notifier).state = 'Removing ${app.prettyName}';
-    DebGet.run(
-      ['remove', app.packageName],
-      elevate: true,
-      (line) {
-        _updateStatusLine('Removing', line);
-      },
-      (exitCode) {
-        ref.read(menuEnabledProvider.notifier).state = true;
-        ref.read(statusLineProvider.notifier).state =
-            'Removed ${app.prettyName}';
-        refreshApp(app);
-      },
-    );
-  }
+  Future<void> refresh() => _perform('Loading packages…', () async {
+    ref.invalidate(debgetVersionProvider);
+    await _load();
+    return 'Ready';
+  });
 
-  void refreshApp(App app) {
-    final lines = <String>[];
-    DebGet.run(
-      ['show', app.packageName],
-      (line) {
-        lines.addAll(
-          line.split('\n').where((e) => !e.trim().startsWith('[')),
-        );
-      },
-      (exitCode) {
-        app
-          ..info = lines
-              .where((line) => line.isNotEmpty)
-              .skip(1)
-              .where((line) => !line.startsWith('Summary'))
-              .join('\n')
-          ..installed = !(app.info?.contains('Installed:\tNo') ?? false);
-
-        if (app.installed) {
-          final r = RegExp(r'Installed:\s*(.*)\n');
-          final m = r.firstMatch(app.info ?? '');
-          app.installedVersion = m?.group(1) ?? '';
-        } else {
-          app.installedVersion = '';
-        }
+  Future<void> details(App app) =>
+      _perform('Loading ${app.prettyName}…', () async {
+        final info = parseDetails(await _admin(['show', app.packageName]));
         state = [
-          for (final updatedApp in state)
-            if (updatedApp.packageName == app.packageName) app else updatedApp,
+          for (final item in state)
+            if (item == app) item.copyWith(info: info) else item,
         ];
-      },
-    );
-  }
+        return 'Ready';
+      });
 
-  void checkUpdates() {
-    ref.read(menuEnabledProvider.notifier).state = false;
-    for (final app in state) {
-      app.updateAvailable = false;
-    }
-    DebGet.run(
-      ['update'],
-      elevate: true,
-      (line) {
-        _updateStatusLine('Checking for updates', line);
-        if (line.contains('has an update pending')) {
-          final r = RegExp(r'.* (.*) \(.*\) has an update pending');
-          final m = r.firstMatch(line);
-          final packageName = m?.group(1);
-          if (packageName != null) {
+  Future<void> install(App app) => _change(app, 'install', 'Installed');
+  Future<void> update(App app) => _change(app, 'install', 'Updated');
+  Future<void> remove(App app) => _change(app, 'remove', 'Removed');
+
+  Future<void> _change(App app, String command, String result) =>
+      _perform('deb-get $command ${app.packageName}', () async {
+        await _admin([command, app.packageName]);
+        await _load();
+        final version =
             state
-                .firstWhere(
-                  (element) => element.packageName == packageName,
-                )
-                .updateAvailable = true;
-          }
+                .where((item) => item.packageName == app.packageName)
+                .firstOrNull
+                ?.installedVersion ??
+            '';
+        if (version.isNotEmpty != (command == 'install') ||
+            version == app.installedVersion) {
+          return 'Could not verify $command for ${app.prettyName}';
         }
-      },
-      (exitCode) {
-        ref.read(menuEnabledProvider.notifier).state = true;
-        ref.read(statusLineProvider.notifier).state = 'Ready';
-      },
-    );
-  }
+        return '$result ${app.prettyName}';
+      });
 
-  void update(App app) {
-    ref.read(menuEnabledProvider.notifier).state = false;
-    ref.read(statusLineProvider.notifier).state = 'Updating ${app.prettyName}';
-    DebGet.run(
-      ['reinstall', app.packageName],
-      elevate: true,
-      (line) {
-        _updateStatusLine('Updating', line);
-      },
-      (exitCode) {
-        app.updateAvailable = false;
-        ref.read(menuEnabledProvider.notifier).state = true;
-        ref.read(statusLineProvider.notifier).state =
-            'Updated ${app.prettyName}';
-        refreshApp(app);
-      },
-    );
-  }
-
-  void _updateStatusLine(String prefix, String line) {
-    var status = line.replaceAll('\n', ' ').trim();
-    if (status.startsWith('[')) {
-      status = status.substring(status.indexOf(']') + 1).trim();
-    }
-    status = status.substring(0, min(100, status.length));
-    if (status.isNotEmpty) {
-      ref.read(statusLineProvider.notifier).state = '$prefix : $status';
-    }
-  }
-
-  Completer<App> getCompleter(String packageName) {
-    if (completers.containsKey(packageName)) {
-      return completers[packageName]!;
-    } else {
-      final completer = Completer<App>();
-      completers[packageName] = completer;
-
-      return completer;
-    }
-  }
+  Future<void> checkUpdates() => _perform('Checking for updates…', () async {
+    final lines = await _admin(['update', '--quiet']);
+    await _load(pending: pendingUpdates(lines));
+    final count = state.where((app) => app.updateAvailable).length;
+    return 'deb-get reported $count pending update${count == 1 ? '' : 's'}';
+  });
 }
 
 final appsProvider = StateNotifierProvider<AppsNotifier, List<App>>(

@@ -1,21 +1,29 @@
 import 'package:deborah/pages/applications_page.dart';
 import 'package:deborah/pages/options_page.dart';
 import 'package:deborah/providers.dart';
-import 'package:deborah/providers/debget_status_provider.dart';
 import 'package:deborah/widgets/left_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class MainLayout extends ConsumerWidget {
+class MainLayout extends ConsumerStatefulWidget {
   const MainLayout({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectedMenuItem = ref.watch(selectedMenuItemProvider);
+  ConsumerState<MainLayout> createState() => _MainLayoutState();
+}
 
-    if (ref.read(appsProvider).isEmpty && ref.read(debgetStatusProvider)) {
-      ref.read(appsProvider.notifier).refresh();
-    }
+class _MainLayoutState extends ConsumerState<MainLayout> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await ref.read(appsProvider.notifier).refresh();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedMenuItem = ref.watch(selectedMenuItemProvider);
 
     return Row(
       children: [

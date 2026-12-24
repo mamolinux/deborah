@@ -1,5 +1,10 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.10)
+# Flutter defaults to clang++ even on hosts with only GCC or oneAPI.
+find_program(FLUTTER_CXX NAMES "$ENV{CXX}" icpx clang++ g++)
+if(FLUTTER_CXX AND NOT CMAKE_CXX_COMPILER)
+  set(CMAKE_CXX_COMPILER "${FLUTTER_CXX}")
+endif()
 project(runner LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change

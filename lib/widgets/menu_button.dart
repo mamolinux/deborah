@@ -4,44 +4,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class MenuButton extends ConsumerWidget {
   const MenuButton({
-    required String label,
-    required SelectedMenuItemEnum menuItem,
+    required this.label,
+    required this.menuItem,
     super.key,
-  })  : _label = label,
-        _menuItem = menuItem;
+  });
 
-  final String _label;
-  final SelectedMenuItemEnum _menuItem;
+  final String label;
+  final SelectedMenuItemEnum menuItem;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final menuEnabled = ref.watch(menuEnabledProvider);
-    final selected = ref.watch(selectedMenuItemProvider) == _menuItem;
+    final selected = ref.watch(selectedMenuItemProvider) == menuItem;
 
     return TextButton(
       onPressed: menuEnabled
           ? () {
-              ref.read(selectedMenuItemProvider.notifier).state = _menuItem;
+              ref.read(selectedMenuItemProvider.notifier).state = menuItem;
             }
           : null,
       style: Theme.of(context).textButtonTheme.style!.copyWith(
-            foregroundColor: MaterialStateProperty.resolveWith<Color?>(
-              (states) => states.contains(MaterialState.hovered)
-                  ? Theme.of(context).colorScheme.onPrimary
-                  : selected && menuEnabled
-                      ? Theme.of(context).colorScheme.onPrimary
-                      : null,
-            ),
-            backgroundColor: MaterialStateProperty.resolveWith<Color?>(
-              (states) => states.contains(MaterialState.hovered)
-                  ? Theme.of(context).colorScheme.primary
-                  : selected && menuEnabled
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-            ),
-          ),
+        foregroundColor: WidgetStateProperty.resolveWith<Color?>(
+          (states) => states.contains(WidgetState.hovered)
+              ? Theme.of(context).colorScheme.onPrimary
+              : selected && menuEnabled
+              ? Theme.of(context).colorScheme.onPrimary
+              : null,
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith<Color?>(
+          (states) => states.contains(WidgetState.hovered)
+              ? Theme.of(context).colorScheme.primary
+              : selected && menuEnabled
+              ? Theme.of(context).colorScheme.primary
+              : null,
+        ),
+      ),
       child: Text(
-        _label,
+        label,
       ),
     );
   }
