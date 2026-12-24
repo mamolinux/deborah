@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:deborah/utils/deb_get_process.dart';
 import 'package:deborah/utils/local_storage.dart';
 
 class DebGet {
@@ -14,9 +15,11 @@ class DebGet {
     if (debget.isEmpty) {
       debget = 'deb-get';
     }
-    Process.start(
-      elevate ? 'pkexec' : debget,
-      [if (elevate) debget, ...arguments],
+    DebGetProcess.start(
+      Process.start,
+      debget,
+      arguments,
+      elevate: elevate,
     ).then((process) {
       process.stdout.transform(utf8.decoder).forEach(action);
       if (exit != null) process.exitCode.then(exit);

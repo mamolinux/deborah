@@ -16,17 +16,17 @@ class LocalStorage {
     return (value ?? defaultValue) as T;
   }
 
-  static void set<T>(String key, T value) {
+  static Future<void> set<T>(String key, T value) async {
     if (value is String) {
-      _prefs?.setString(key, value);
+      await _prefs?.setString(key, value);
     } else if (value is int) {
-      _prefs?.setInt(key, value);
+      await _prefs?.setInt(key, value);
     } else if (value is double) {
-      _prefs?.setDouble(key, value);
+      await _prefs?.setDouble(key, value);
     } else if (value is bool) {
-      _prefs?.setBool(key, value);
+      await _prefs?.setBool(key, value);
     } else {
-      _prefs?.setString(key, value.toString());
+      await _prefs?.setString(key, value.toString());
     }
   }
 }
